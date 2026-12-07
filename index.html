@@ -535,6 +535,7 @@ function authError(msg) {
   if (/already registered|already exists/i.test(m)) return "Esse e-mail já tem conta. Use Entrar.";
   if (/at least 6|password should/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
   if (/not confirmed/i.test(m)) return "Confirme seu e-mail antes de entrar. Veja sua caixa de entrada.";
+  if (/email rate limit|over_email_send/i.test(m)) return "O app atingiu o limite de e-mails por hora. Tente de novo mais tarde ou avise quem administra o app.";
   if (/rate limit|too many/i.test(m)) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
   if (/valid email|invalid email/i.test(m)) return "Esse e-mail não parece válido.";
   return m || "Não deu certo. Tente de novo.";
