@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Organizador de Finanças</title>
+<meta name="theme-color" content="#EDF1EE">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap">
 <style>
@@ -515,6 +519,7 @@ function onAuth(event, session) {
   if (state.recovery) renderView();
 }
 async function start() {
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(noop);
   if (!configured()) { state.setupErr = true; renderAll(); return; }
   state.sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
   state.sb.auth.onAuthStateChange(onAuth);
@@ -830,6 +835,7 @@ function viewAjustes() {
   for (const l of lines) h += '<div class="set-row"><div><div class="t">' + esc(l[1]) + '</div><div class="c">' + esc(l[2]) + '</div></div><button class="btn ghost" data-act="section" data-sec="' + l[0] + '">Editar</button></div>';
   h += "</section>";
   h += '<section class="card stack"><h2>Módulos</h2><p class="notice">Ligue só o que faz sentido pra você. Desligar esconde o módulo, mas não apaga o que já foi cadastrado.</p>' + modsHtml(mm, "mod") + "</section>";
+  h += instalarHtml();
   h += '<section class="card stack"><h2>Sua conta</h2><p class="notice">Entrou como <b>' + esc(state.email) + "</b>. Seus dados ficam guardados no banco do app e só você acessa.</p>" +
     '<button class="btn ghost" data-act="backup">Backup: copiar ou restaurar</button><button class="btn ghost" data-act="sair">Sair</button></section>';
   h += '<section class="card stack"><h2>Começar do zero</h2><p class="notice">Apaga sua configuração e todos os lançamentos.</p><button class="btn danger" data-act="reset">Apagar tudo</button></section>';
@@ -1201,12 +1207,33 @@ async function actReset(b) {
   catch (e) { toast("Não deu pra apagar tudo agora. Tente de novo."); }
 }
 
+/* ---------- Instalar no celular ---------- */
+let pedidoInstalar = null;
+function instalado() { return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; }
+function ehIphone() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
+function instalarHtml() {
+  if (instalado()) return "";
+  if (pedidoInstalar) return '<section class="card stack"><h2>Instalar o app</h2><p class="notice">Coloque o app na tela inicial e abra como um aplicativo, até sem internet.</p><button class="btn" data-act="instalar">Instalar</button></section>';
+  if (ehIphone()) return '<section class="card stack"><h2>Instalar no iPhone</h2><p class="notice">No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.</p></section>';
+  return "";
+}
+function onInstalavel(ev) { ev.preventDefault(); pedidoInstalar = ev; if (state.tab === "ajustes") renderView(); }
+function onInstalado() { pedidoInstalar = null; toast("App instalado na tela inicial"); if (state.tab === "ajustes") renderView(); }
+async function actInstalar() {
+  const ev = pedidoInstalar;
+  if (!ev) return;
+  pedidoInstalar = null;
+  ev.prompt();
+  try { await ev.userChoice; } catch (e) { noop(); }
+  renderView();
+}
+
 const ACTIONS = {
   prev: actPrev, next: actNext, pickmonth: actPickMonth, picktoday: actPickToday, goto: actGoto, seeall: actSeeAll, filter: actFilter, rowadd: actRowAdd, rowdel: actRowDel,
   wback: actWBack, wnext: actWNext, novo: actNovo, gtipo: actGTipo, gcat: actGCat, pago: actPago, edit: actEdit,
   lancsave: actLancSave, lancdel: actLancDel, messave: actMesSave, mesreset: actMesReset, todosave: actTodoSave, parar: actParar,
   section: actSection, secsave: actSecSave, meta: actMeta, metaadd: actMetaAdd, metasub: actMetaSub,
-  authmode: actAuthMode, forgot: actForgot, sair: actSair,
+  authmode: actAuthMode, forgot: actForgot, sair: actSair, instalar: actInstalar,
   backup: actBackup, copy: actCopy, restore: actRestore, reset: actReset, close: closeSheet
 };
 function onClick(ev) {
@@ -1249,6 +1276,8 @@ document.addEventListener("change", onInput);
 document.addEventListener("submit", onSubmit);
 document.addEventListener("keydown", onKey);
 window.addEventListener("hashchange", onHash);
+window.addEventListener("beforeinstallprompt", onInstalavel);
+window.addEventListener("appinstalled", onInstalado);
 document.addEventListener("visibilitychange", onVisible);
 start();
 }
